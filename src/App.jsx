@@ -211,25 +211,55 @@ function App() {
 
   // 音乐播放控制
   const toggleMusic = () => {
-    setIsPlaying(!isPlaying);
+    if (!audioRef.current) return;
+    
+    if (isPlaying) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+    } else {
+      // Attempt to play with user interaction
+      audioRef.current.play()
+        .then(() => {
+          setIsPlaying(true);
+          console.log("Music started playing");
+        })
+        .catch(err => {
+          console.error("Audio play failed:", err);
+          alert(language === "zh" ? "请先点击页面任意位置以启用音乐" : "Please click anywhere on the page to enable music");
+        });
+    }
   };
 
   const nextSong = () => {
-    setCurrentSongIndex((prev) => (prev + 1) % playlist.length);
-    setIsPlaying(true);
+    const nextIndex = (currentSongIndex + 1) % playlist.length;
+    setCurrentSongIndex(nextIndex);
+    if (isPlaying && audioRef.current) {
+      audioRef.current.src = playlist[nextIndex];
+      audioRef.current.play()
+        .then(() => console.log("Next song playing"))
+        .catch(err => console.error("Next song play failed:", err));
+    }
   };
 
   // 处理音乐播放状态
   useEffect(() => {
-    if (audioRef.current) {
+    if (audioRef.current && playlist[currentSongIndex]) {
       audioRef.current.src = playlist[currentSongIndex];
+      audioRef.current.volume = 0.5; // Set volume to 50%
+      
       if (isPlaying) {
-        audioRef.current.play().catch(err => console.log("Audio play failed:", err));
-      } else {
-        audioRef.current.pause();
+        const playPromise = audioRef.current.play();
+        if (playPromise !== undefined) {
+          playPromise
+            .then(() => console.log("Audio playing:", playlist[currentSongIndex]))
+            .catch(err => {
+              console.error("Audio play failed:", err);
+              setIsPlaying(false);
+            });
+        }
       }
     }
-  }, [isPlaying, currentSongIndex]);
+  }, [currentSongIndex]);
 
 
   // 分享功能
@@ -252,7 +282,7 @@ function App() {
     zh: {
       title: "我们的爱情故事",
       subtitle: "每一刻都值得被珍藏",
-      you: "高风霞",
+      you: "高凤霞",
       me: "邬广武",
       timeline: "我们的时间轴",
       memories: "珍贵回忆",
@@ -407,33 +437,74 @@ function App() {
 
   // 横向滚动的照片数据
   const scrollingPhotos = [
-    "/photos/mmexport1764262181599.jpg",
-    "/photos/mmexport1764262183217.jpg",
-    "/photos/mmexport1764262186492.jpg",
-    "/photos/mmexport1764262189151.jpg",
-    "/photos/mmexport1764262190790.jpg",
-    "/photos/mmexport1764262193395.jpg",
-    "/photos/mmexport1764262197193.jpg",
-    "/photos/mmexport1764262211245.jpg",
-    "/photos/mmexport1764262216725.jpg",
-    "/photos/mmexport1764262260475.jpg",
-  ];
+    "photos/mmexport1764262181599.jpg",
+    "photos/mmexport1764262183217.jpg",
+    "photos/mmexport1764262186492.jpg",
+    "photos/mmexport1764262189151.jpg",
+    "photos/mmexport1764262190790.jpg",
+    "photos/mmexport1764262193395.jpg",
+    "photos/mmexport1764262197193.jpg",
+    "photos/mmexport1764262211245.jpg",
+    "photos/mmexport1764262216725.jpg",
+    "photos/mmexport1764262260475.jpg",
+  ].map(path => `${import.meta.env.BASE_URL}${path}`);
 
-  // Coupons
+  // Coupons - 转盘抽奖
   const [activeCoupon, setActiveCoupon] = useState(null);
+  const [isSpinning, setIsSpinning] = useState(false);
+  const [rotation, setRotation] = useState(0);
+  const [showConfetti, setShowConfetti] = useState(false);
+  
   const coupons = [
-    { text: { zh: "按摩券 💆", en: "Massage 💆" }, color: "#ff9a9e" },
-    { text: { zh: "大餐券 🍽️", en: "Dinner Date 🍽️" }, color: "#fad0c4" },
-    { text: { zh: "电影券 🎬", en: "Movie Night 🎬" }, color: "#a8edea" },
-    { text: { zh: "家务免除券 🧹", en: "Housework Pass 🧹" }, color: "#fed6e3" },
-    { text: { zh: "亲亲券 💋", en: "Unlimited Kisses 💋" }, color: "#ffecd2" },
-    { text: { zh: "周末游券 🏖️", en: "Weekend Getaway 🏖️" }, color: "#fcb69f" },
+    { text: { zh: "按摩券 💆", en: "Massage 💆" }, color: "#ff9a9e", gradient: "linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)" },
+    { text: { zh: "大餐券 🍽️", en: "Dinner Date 🍽️" }, color: "#fad0c4", gradient: "linear-gradient(135deg, #fad0c4 0%, #ffd1ff 100%)" },
+    { text: { zh: "电影券 🎬", en: "Movie Night 🎬" }, color: "#a8edea", gradient: "linear-gradient(135deg, #a8edea 0%, #fed6e3 100%)" },
+    { text: { zh: "家务免除券 🧹", en: "Housework Pass 🧹" }, color: "#fed6e3", gradient: "linear-gradient(135deg, #fed6e3 0%, #ffecd2 100%)" },
+    { text: { zh: "亲亲券 💋", en: "Unlimited Kisses 💋" }, color: "#ffecd2", gradient: "linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%)" },
+    { text: { zh: "周末游券 🏖️", en: "Weekend Getaway 🏖️" }, color: "#fcb69f", gradient: "linear-gradient(135deg, #fcb69f 0%, #ff9a9e 100%)" },
+    { text: { zh: "购物券 🛍️", en: "Shopping Spree 🛍️" }, color: "#fbc2eb", gradient: "linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%)" },
+    { text: { zh: "睡懒觉券 😴", en: "Sleep In 😴" }, color: "#a6c1ee", gradient: "linear-gradient(135deg, #a6c1ee 0%, #fbc2eb 100%)" },
+    { text: { zh: "拥抱券 🤗", en: "Unlimited Hugs 🤗" }, color: "#f093fb", gradient: "linear-gradient(135deg, #f093fb 0%, #f5576c 100%)" },
+    { text: { zh: "游戏券 🎮", en: "Game Night 🎮" }, color: "#4facfe", gradient: "linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)" },
+    { text: { zh: "甜点券 🍰", en: "Dessert Date 🍰" }, color: "#fa709a", gradient: "linear-gradient(135deg, #fa709a 0%, #fee140 100%)" },
+    { text: { zh: "温泉券 ♨️", en: "Hot Spring ♨️" }, color: "#fee140", gradient: "linear-gradient(135deg, #fee140 0%, #ffa500 100%)" },
   ];
 
-  const drawCoupon = () => {
-    // Animation effect could be added here
-    const random = coupons[Math.floor(Math.random() * coupons.length)];
-    setActiveCoupon(random);
+  const spinWheel = () => {
+    if (isSpinning) return;
+    
+    setIsSpinning(true);
+    setShowConfetti(false);
+    setActiveCoupon(null);
+    
+    const randomIndex = Math.floor(Math.random() * coupons.length);
+    const degreesPerItem = 360 / coupons.length;
+    const randomSpins = 5 + Math.random() * 3; // 5-8 full rotations
+    
+    // Pointer is at top (0° = 12 o'clock position)
+    // Segments are arranged clockwise starting from top
+    // Segment 0 starts at 0°, segment 1 at degreesPerItem°, etc.
+    // Each segment's center is at: index * degreesPerItem + degreesPerItem/2
+    
+    // To align segment center with pointer:
+    // We rotate the wheel so the segment center ends up at 0° (top)
+    // Since wheel rotates clockwise (positive angles), we need:
+    // wheelRotation - segmentCenterAngle = 0 (mod 360)
+    // wheelRotation = segmentCenterAngle + n*360
+    
+    const segmentCenterAngle = randomIndex * degreesPerItem + degreesPerItem / 2;
+    const targetRotation = Math.ceil(randomSpins) * 360 + segmentCenterAngle;
+    
+    setRotation(targetRotation);
+    
+    setTimeout(() => {
+      setActiveCoupon(coupons[randomIndex]);
+      setIsSpinning(false);
+      setShowConfetti(true);
+      
+      // Hide confetti after 3 seconds
+      setTimeout(() => setShowConfetti(false), 3000);
+    }, 4000); // 4 second spin animation
   };
 
   // Time Capsule
@@ -449,12 +520,12 @@ function App() {
     {
       id: 1,
       from: "邬广武",
-      to: "高风霞",
+      to: "高凤霞",
       content: "亲爱的风霞，\n\n当你看到这封信的时候，我们已经一起走过了许多美好的时光。记得第一次见到你时，你的笑容就深深印在了我的脑海里。\n\n感谢你一直以来的陪伴和包容。未来的日子还很长，我想和你一起去更多的地方，看更多的风景，吃更多的美食。\n\n愿我们的爱情永远如初见般美好。\n\n永远爱你的，\n广武",
     },
     {
       id: 2,
-      from: "高风霞",
+      from: "高凤霞",
       to: "邬广武",
       content: "亲爱的广武，\n\n很高兴能和你在一起。谢谢你给我的每一个惊喜，谢谢你在我身边时的安心感。\n\n我们的一点一滴我都珍藏在心里。希望我们可以一直手牵手走下去，不管是平淡还是精彩，只要有你在就好。\n\n爱你的，\n风霞",
     }
@@ -528,6 +599,13 @@ function App() {
 
   return (
     <div className="app">
+      {/* 满屏爱心背景 */}
+      <div className="hearts-background">
+        {[...Array(15)].map((_, i) => (
+          <div key={i} className="bg-heart">💕</div>
+        ))}
+      </div>
+
       {/* 背景音乐 - 浪漫温馨英文慢歌 */}
       <audio ref={audioRef} loop onEnded={nextSong} />
 
@@ -618,6 +696,7 @@ function App() {
       {/* 头部欢迎区域 */}
       <header className="hero">
         <div className="hearts">
+          <div className="giant-heart">💖</div>
           <span className="heart">💕</span>
           <span className="heart">💗</span>
           <span className="heart">💖</span>
@@ -758,20 +837,88 @@ function App() {
         </div>
       </section>
 
-      {/* 恋爱兑换券 */}
+      {/* 恋爱兑换券 - 大转盘 */}
       <section className="coupons-section">
         <h2 className="section-title">
-          <span className="title-icon">🎟️</span>
-          {language === "zh" ? "恋爱兑换券" : "Love Coupons"}
+          <span className="title-icon">🎡</span>
+          {language === "zh" ? "爱的大转盘" : "Love Wheel"}
         </h2>
-        <div className="coupon-container">
-          <button onClick={drawCoupon} className="coupon-btn">
-            {language === "zh" ? "抽取兑换券" : "Draw Coupon"}
+        <div className="wheel-container">
+          {/* Confetti Animation */}
+          {showConfetti && (
+            <div className="confetti-container">
+              {[...Array(50)].map((_, i) => (
+                <div
+                  key={i}
+                  className="confetti"
+                  style={{
+                    left: `${Math.random() * 100}%`,
+                    animationDelay: `${Math.random() * 0.5}s`,
+                    backgroundColor: ['#ff9a9e', '#fad0c4', '#a8edea', '#fed6e3', '#ffecd2'][Math.floor(Math.random() * 5)]
+                  }}
+                />
+              ))}
+            </div>
+          )}
+          
+          <div className="wheel-wrapper">
+            {/* 指针 */}
+            <div className="wheel-pointer">▼</div>
+            
+            {/* 转盘 */}
+            <div 
+              className={`wheel ${isSpinning ? 'spinning' : ''}`}
+              style={{ transform: `rotate(${rotation}deg)` }}
+            >
+              {coupons.map((coupon, index) => {
+                const degreesPerItem = 360 / coupons.length;
+                const rotation = index * degreesPerItem;
+                return (
+                  <div
+                    key={index}
+                    className="wheel-item"
+                    style={{
+                      transform: `rotate(${rotation}deg)`,
+                      background: coupon.gradient,
+                    }}
+                  >
+                    <div className="wheel-item-text">
+                      {coupon.text[language]}
+                    </div>
+                  </div>
+                );
+              })}
+              {/* 中心圆 */}
+              <div className="wheel-center">
+                <div className="wheel-center-text">💝</div>
+              </div>
+            </div>
+          </div>
+          
+          {/* 抽奖按钮 */}
+          <button 
+            onClick={spinWheel} 
+            className={`spin-btn ${isSpinning ? 'disabled' : ''}`}
+            disabled={isSpinning}
+          >
+            {isSpinning 
+              ? (language === "zh" ? "转动中..." : "Spinning...") 
+              : (language === "zh" ? "🎯 开始抽奖" : "🎯 Spin!")}
           </button>
-          {activeCoupon && (
-            <div className="coupon-card" style={{ background: activeCoupon.color }}>
-              <div className="coupon-text">{activeCoupon.text[language]}</div>
-              <div className="coupon-sub">Valid Forever</div>
+          
+          {/* 中奖结果 */}
+          {activeCoupon && !isSpinning && (
+            <div className="coupon-result" style={{ borderColor: activeCoupon.color }}>
+              <div className="result-title">{language === "zh" ? "🎉 恭喜获得" : "🎉 You Won"}</div>
+              <div className="result-coupon" style={{ background: activeCoupon.gradient }}>
+                {activeCoupon.text[language]}
+              </div>
+              <div className="result-subtitle">{language === "zh" ? "💖 永久有效 · 随时兑现" : "💖 Valid Forever · Redeem Anytime"}</div>
+              <div className="result-message">
+                {language === "zh" 
+                  ? "这是专属于你的甜蜜特权！快去找TA兑现吧~ 💕" 
+                  : "This is your sweet privilege! Go redeem it now~ 💕"}
+              </div>
             </div>
           )}
         </div>

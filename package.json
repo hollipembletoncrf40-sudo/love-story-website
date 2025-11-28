@@ -2,12 +2,15 @@
   "name": "love-story-website",
   "private": true,
   "version": "0.0.0",
+  "homepage": "https://hollipembletoncrf40-sudo.github.io/love-story-website/",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "predeploy": "npm run build",
+    "deploy": "npx gh-pages -d dist"
   },
   "dependencies": {
     "leaflet": "^1.9.4",
